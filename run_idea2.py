@@ -1,4 +1,4 @@
-"""Idea 2: VIX term-structure filter. Runs versions 1-3 and saves tables + charts to results/.
+"""Idea2: VIX term-structure filter.
 
 Run from the repo root:  python3 run_idea2.py
 (First run python3 src/get_data.py to download data/vol_data.csv.)
@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from src.backtest import load_data, run, stats, run_all_offsets, summarize_offsets
+from src.backtest import load_data, run, stats, run_all_offsets, summarize_offsets, average_curve
 from src.pnl import pnl_v2, pnl_v3
 from src.signals import term_ratio, filter_rules
 
@@ -127,8 +127,8 @@ def version3(df, ratio, rules):
         for name, allow in rules.items():
             b.append({"hold": f"{H}d", "rule": name,
                       **summarize_offsets(run_all_offsets(df.index, pnl, allow, H))})
-            if H == 5:
-                curves[name] = run(df.index, pnl, allow, H, 0)[0]
+            if name in ["No filter", "Ratio < 1"]:
+                curves[f"{H}d, {name}"] = average_curve(df.index, pnl, allow, H)
 
     # Part C: sensitivity of total P&L to the trading-cost assumption
     c = []
@@ -149,7 +149,7 @@ def version3(df, ratio, rules):
     for t, f in [(pd.DataFrame(a), "part_a_v2_vs_v3.csv"), (pd.DataFrame(b), "part_b_with_costs.csv"),
                  (pd.DataFrame(c), "part_c_cost_sensitivity.csv"), (crash, "part_d_crash_2020.csv")]:
         save(t, out, f)
-    chart(curves, f"Version 3: 5-day trades, buy-back cost + trading cost {BASE_COST} vol pts", out / "chart.png")
+    chart(curves, f"Version 3: no filter vs ratio < 1 by hold length, averaged over all start dates (cost {BASE_COST} vol pts)", out / "chart.png")
     print("\n=== VERSION 3 ===")
     print("Part A: v2 vs v3 formula (no trading costs)")
     print(pd.DataFrame(a).to_string(index=False))

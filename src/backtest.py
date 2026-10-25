@@ -57,3 +57,13 @@ def summarize_offsets(r):
         "max DD (worst)": round(r["max drawdown"].min()),
         "skipped won %": f"{r['skipped winners'].sum() / max(r['skipped'].sum(), 1):.0%}",
     }
+
+def average_curve(index, pnl, allow, H):
+    """Running total averaged over every start day (0..H-1), on a daily calendar.
+
+    Each start day's running total only changes on its own trade dates, so it's filled
+    forward to every day (and 0 before its first trade) before averaging.
+    The last value equals the average total, so the chart matches the 'total (avg)' column.
+    """
+    curves = [run(index, pnl, allow, H, o)[0].reindex(index).ffill().fillna(0) for o in range(H)]
+    return pd.concat(curves, axis=1).mean(axis=1)
