@@ -1,0 +1,5 @@
+rule,trades,win rate,avg profit,total,worst trade,max drawdown,skipped,skipped winners
+No filter,242,82.2%,66.9,16196,-6692,-6897,0,0
+Ratio < 1,218,82.6%,64.5,14058,-6692,-6709,24,19
+Ratio < 1 for 3 days,206,82.5%,60.8,12534,-6692,-6709,36,29
+Stop >1.00 / restart <0.95,205,82.0%,58.9,12069,-6692,-6709,37,31

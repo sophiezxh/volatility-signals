@@ -1,0 +1,8 @@
+# Data is downloaded by src/get_data.py, so don't commit it
+data/*.csv
+
+# Python / Mac junk
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
