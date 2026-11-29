@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 from src.backtest import load_data, run, stats, run_all_offsets, summarize_offsets, average_curve
 from src.pnl import pnl_v2, pnl_v3
 from src.signals import term_ratio, filter_rules
+from src.daily import prepare, simulate, run_all_starts, summarize, period_metrics
 
 RESULTS = Path(__file__).resolve().parent / "results"
 CRASH = ("2020-02-01", "2020-04-30")
@@ -161,6 +162,75 @@ def version3(df, ratio, rules):
     print(crash.to_string(index=False))
 
 
+EXITS = {                                   # exit rules tested in version 4
+    "No exit": {},
+    "Ratio > 1.00": {"exit_ratio": 1.00},
+    "Ratio > 1.10": {"exit_ratio": 1.10},
+    "Stop 2x premium": {"stop_mult": 2.0},
+    "Ratio > 1.00 + stop 2x": {"exit_ratio": 1.00, "stop_mult": 2.0},
+}
+PERIODS = {"2006-2016": ("2006-01-01", "2016-12-31"), "2017-2026": ("2017-01-01", "2026-12-31")}
+
+
+def version4(df, ratio, rules):
+    """Daily mark-to-market + exit rules (close early on ratio or stop loss) + Sharpe ratio."""
+    data = prepare(df)
+    entry = {name: allow.to_numpy(bool) for name, allow in rules.items()}
+
+    # Part A: every hold x entry rule x exit rule, base trading cost
+    rows, curves = [], {}
+    for H in [10, 21]:
+        for e_name, e_ok in entry.items():
+            for x_name, x_kw in EXITS.items():
+                r, curve = run_all_starts(data, e_ok, H, spread=BASE_COST, **x_kw)
+                rows.append({"hold": f"{H}d", "entry": e_name, "exit": x_name, **summarize(r)})
+                if H == 21 and (e_name, x_name) in [("No filter", "No exit"), ("Ratio < 1", "No exit"),
+                                                    ("Ratio < 1", "Ratio > 1.00"),
+                                                    ("Ratio < 1", "Ratio > 1.00 + stop 2x")]:
+                    curves[f"{e_name}, {x_name}"] = curve
+    a = pd.DataFrame(rows)
+    top = a.sort_values("sharpe", ascending=False).head(10)
+
+    # Part B: does it hold in both halves of history? (21-day, key combinations)
+    b = []
+    for e_name, x_name in [("No filter", "No exit"), ("Ratio < 1", "No exit"),
+                           ("Ratio < 1", "Ratio > 1.00"), ("Ratio < 1", "Ratio > 1.00 + stop 2x")]:
+        res = period_metrics(data, entry[e_name], 21, PERIODS, spread=BASE_COST, **EXITS[x_name])
+        row = {"entry": e_name, "exit": x_name}
+        for p_name, m in res.items():
+            row.update({f"{p_name} sharpe": m["sharpe"], f"{p_name} total": m["total"],
+                        f"{p_name} max DD": m["max DD"]})
+        b.append(row)
+    b = pd.DataFrame(b)
+
+    # Part C: trade log around COVID, 21-day, ratio < 1 entry, exit when ratio > 1, start day 0
+    _, _, trades = simulate(data, entry["Ratio < 1"], H=21, start=0, spread=BASE_COST, exit_ratio=1.00)
+    d = data["dates"]
+    c = pd.DataFrame([{"opened": d[t["open"]].date(), "closed": d[t["close"]].date(), "days": t["days"],
+                       "VIX open": round(data["vix"][t["open"]], 1), "VIX close": round(data["vix"][t["close"]], 1),
+                       "ratio at close": round(data["ratio"][t["close"]], 2), "reason": t["reason"],
+                       "P&L": round(t["pnl"])}
+                      for t in trades if CRASH[0] <= str(d[t["open"]].date()) <= "2020-06-30"
+                      or (str(d[t["open"]].date()) < CRASH[0] <= str(d[t["close"]].date()))])
+
+    out = RESULTS / "v4"
+    for t, f in [(a, "part_a_exit_rules.csv"), (top, "part_a_top10_by_sharpe.csv"),
+                 (b, "part_b_by_period.csv"), (c, "part_c_covid_trades.csv")]:
+        save(t, out, f)
+    chart(curves, f"Version 4: 21-day trades, entry + exit rules, avg over start dates (cost {BASE_COST} vol pts)",
+          out / "chart.png")
+    print("\n=== VERSION 4: daily mark-to-market, exit rules, Sharpe ===")
+    print(f"Part A: all combinations, trading cost {BASE_COST} (full table in results/v4)")
+    cols = ["hold", "entry", "exit", "sharpe", "total (avg)", "max DD (avg)", "max DD (worst)", "early exits"]
+    print(a[a["entry"].isin(["No filter", "Ratio < 1"])][cols].to_string(index=False))
+    print("\nTop 10 by Sharpe:")
+    print(top[cols].to_string(index=False))
+    print("\nPart B: 21-day results in each half of history")
+    print(b.to_string(index=False))
+    print("\nPart C: trades around COVID (21-day, ratio < 1 entry, exit when ratio > 1)")
+    print(c.to_string(index=False))
+
+
 if __name__ == "__main__":
     df = load_data()
     ratio = term_ratio(df)
@@ -169,4 +239,5 @@ if __name__ == "__main__":
     version1(df, ratio, rules)
     version2(df, ratio, rules)
     version3(df, ratio, rules)
+    version4(df, ratio, rules)
     print(f"\nAll tables and charts saved in {RESULTS}")
