@@ -1,2 +1,2 @@
 train,test,chosen,train sharpe,test sharpe,test max DD,No filter sharpe,No filter max DD,"Ratio < 1, no exit sharpe","Ratio < 1, no exit max DD",rank corr
-2006-2012,2013-2026,21d | enter <0.90 | exit >1.10 | stop 1x,1.54,1.11,-1082,0.43,-8299,0.96,-2400,0.86
+2006-2012,2013-2026,21d | enter <0.90 | exit >1.10 | stop 1x,1.54,1.07,-1082,0.41,-8299,0.89,-2400,0.86

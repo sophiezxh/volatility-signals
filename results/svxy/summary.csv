@@ -1,0 +1,7 @@
+period,rule,sharpe,total return,per year,max drawdown,time in market
+2011-2026 (all),Buy and hold SVXY,0.55,396%,11.2%,-95%,100%
+2011-2026 (all),Hold when ratio < 1,0.76,3400%,26.5%,-50%,93%
+2011-2026 (all),"v5 pick: enter < 0.90, exit > 1.10",0.73,2873%,25.2%,-62%,92%
+Mar 2018-2026 (current SVXY),Buy and hold SVXY,0.43,114%,9.1%,-62%,100%
+Mar 2018-2026 (current SVXY),Hold when ratio < 1,0.49,144%,10.8%,-35%,92%
+Mar 2018-2026 (current SVXY),"v5 pick: enter < 0.90, exit > 1.10",0.42,107%,8.7%,-62%,90%
