@@ -1,0 +1,4 @@
+strategy,test sharpe,test total,test max DD
+No filter (always trade),0.35,6126,-8299
+"Ratio < 1, no exit (v4 rule)",0.84,8744,-2400
+Chosen on train: 21d | enter <0.90 | exit >1.10 | stop none,1.19,7947,-1240

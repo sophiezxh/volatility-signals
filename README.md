@@ -1,24 +1,26 @@
 # Volatility Signals — Traders@CMU
 
-Using volatility indexes to decide when to trade S&P 500 volatility, with results we can defend.
+Using the VIX term structure to decide when to sell S&P 500 volatility, with results we can defend.
 
 ## The idea in one paragraph
 
 Option prices usually imply bigger S&P moves than actually happen, so **selling volatility**
-(selling options) makes money most of the time — but loses big in crashes. **Idea 2** adds a filter:
-stop selling when the VIX term structure signals stress, i.e. when **VIX / VIX3M > 1**
-(near-term fear above 3-month fear).
+(selling options) makes money most of the time — but loses big in crashes. This project adds a filter:
+only sell when the VIX term structure is calm, i.e. when **VIX / VIX3M is below a level**
+(near-term fear below 3-month fear), and close early when it signals stress.
 
 ## Repo layout
 
 | Path | What it does |
 |---|---|
 | `src/get_data.py` | Downloads daily closes (VIX, VIX9D, VIX3M, VVIX, SKEW, MOVE, S&P 500) from Yahoo Finance → `data/vol_data.csv` |
-| `src/signals.py` | The term-structure ratio and the filter rules |
+| `src/signals.py` | The term-structure ratio and the entry filter rules |
 | `src/pnl.py` | P&L formulas for one trade (versions 1–3) |
-| `src/backtest.py` | Engine: opens trades, applies filters, computes stats, tests every start date |
-| `run_idea2.py` | Runs versions 1–3 and saves tables + charts to `results/` |
-| `results/v1`, `v2`, `v3` | Output tables (CSV) and charts for each version |
+| `src/backtest.py` | v1–v3 engine: opens trades, applies filters, computes stats, tests every start date |
+| `src/daily.py` | v4 engine: values open trades every day, exit rules (ratio / stop loss), Sharpe ratio |
+| `src/sweep.py` | v5: tries 96 settings, train (2006–16) / test (2017–26) split |
+| `run_idea2.py` | Runs versions 1–4 → `results/v1` … `v4` |
+| `run_sweep.py` | Runs version 5 → `results/v5` |
 
 ## How to run
 
@@ -26,35 +28,36 @@ stop selling when the VIX term structure signals stress, i.e. when **VIX / VIX3M
 python3 -m pip install -r requirements.txt
 python3 src/get_data.py
 python3 run_idea2.py
+python3 run_sweep.py
 ```
 
 ## Method
 
 - **Data:** daily closes from Yahoo Finance (via `yfinance`), July 2006 – present (VIX3M starts July 2006).
-- **Trade:** sell 30-day S&P variance at the VIX level (stand-in for selling options, since historical option prices aren't free). Trades don't overlap.
-- **P&L (variance points):**
-  - v1/v2: `(VIX² − RV²) × H/21`, where RV = realized S&P vol over the H days held
-  - v3: adds the cost of buying back the remaining days at the closing VIX, and trading costs:
-    `(VIX₀² − RV²)·H/21 + (VIX₀² − VIX_H²)·(21−H)/21 − costs`
-- **Realized vol:** std of daily S&P returns × √252 × 100
-- **Rules tested:** no filter; ratio < 1; ratio < 1 for 3 days; stop above 1.00 / restart below 0.95.
-- **No lookahead:** the filter uses only the entry day's close.
+- **Trade:** sell 30-day S&P variance at the VIX level (a variance-swap stand-in for selling options, since historical option prices aren't free).
+- **P&L (variance points):** premium collected (VIX²) minus variance realized; closing early also buys back the remaining days at that day's VIX.
+- **Costs:** 0.5 vol points lost per open and per early close (tested 0 – 1.0).
+- **Robustness:** results averaged over every possible start day; v5 picks settings on 2006–16 only and reports them on 2017–26.
+- **No lookahead:** every decision uses only that day's close or earlier.
 
-## Results so far
+## Results
 
 | Version | What changed | Main finding |
 |---|---|---|
-| v1 | 21-day trades, one start date | Filter skipped 2008 but not 2020 (ratio 0.97 at entry). Drawdown −3%, profit −13%. |
-| v2 | 5-day trades + every start date | Weekly checks: drawdown −8,401 → −589 and profit roughly doubled. v1 was partly unlucky timing. |
-| v3 | Buy-back cost + trading costs | Weekly trading loses money after costs. Best: 21-day + filter (most profit) or 10-day + filter (smallest drawdown). Filter beat no filter at every hold length and cost level. |
+| v1 | 21-day trades, one start date | Filter skipped 2008 but not 2020 (ratio 0.97 at entry). |
+| v2 | 5-day trades + every start date | Checking more often cuts crash losses; v1 was partly unlucky timing. |
+| v3 | Buy-back cost + trading costs | Weekly trading loses money after costs. Filter beat no filter at every hold length and cost. |
+| v4 | Daily mark-to-market, exit rules, Sharpe | Entry checked daily: 21d ratio < 1 Sharpe 1.04 vs 0.40 no filter, max DD −2,400 vs −9,280. Holds in both halves. |
+| v5 | 96-setting sweep, train/test split | Chosen on 2006–16 (21d, enter < 0.90, exit > 1.10): **test Sharpe 1.19** vs 0.35 no filter; max DD −1,240 vs −8,299. Train/test rank correlation 0.78. |
 
 ## Limitations
 
 - P&L is a variance-swap stand-in, not real option prices.
-- Trading cost (0.5 vol points per side) is an assumption; v3 tests 0 – 1.0.
-- The filter reacts after stress starts, so it can't avoid the first days of a crash.
+- Trading cost is an assumption (tested 0 – 1.0 vol points).
+- Decisions and trades happen at the same daily close (slightly optimistic).
+- The filter reacts after stress starts, so it can't avoid the first day of a crash.
 
 ## Next
 
-- **v4:** hold 21 days, but close early if the ratio goes above 1 mid-trade.
-- **Idea 1:** variance risk premium (VIX minus trailing realized vol) as a signal.
+- Check the P&L against a real tradable product (e.g. SVXY).
+- **Idea 1:** variance risk premium (VIX minus trailing realized vol) for position sizing.
