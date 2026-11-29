@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
-TICKERS = ["^VIX", "^VIX9D", "^VIX3M", "^VVIX", "^SKEW", "^MOVE", "^GSPC"]
+TICKERS = ["^VIX", "^VIX9D", "^VIX3M", "^VVIX", "^SKEW", "^MOVE", "^GSPC", "SVXY"]   # SVXY: real short-vol ETF
 START = "2005-01-01"
 OUT = Path(__file__).resolve().parent.parent / "data" / "vol_data.csv"
 

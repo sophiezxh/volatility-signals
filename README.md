@@ -21,6 +21,8 @@ only sell when the VIX term structure is calm, i.e. when **VIX / VIX3M is below 
 | `src/sweep.py` | v5: tries 96 settings, train (2006–16) / test (2017–26) split |
 | `run_idea2.py` | Runs versions 1–4 → `results/v1` … `v4` |
 | `run_sweep.py` | Runs version 5 → `results/v5` |
+| `run_robustness.py` | Re-runs the v5 selection on a 2006–12 / 2013–26 split and rolling walk-forward windows → `results/v5_robustness` |
+| `src/etf.py`, `run_svxy.py` | Real-price check: the same rules on SVXY (real ETF), next-day trading, 5 bps per trade → `results/svxy` |
 
 ## How to run
 
@@ -29,6 +31,8 @@ python3 -m pip install -r requirements.txt
 python3 src/get_data.py
 python3 run_idea2.py
 python3 run_sweep.py
+python3 run_robustness.py
+python3 run_svxy.py
 ```
 
 ## Method
@@ -49,6 +53,7 @@ python3 run_sweep.py
 | v3 | Buy-back cost + trading costs | Weekly trading loses money after costs. Filter beat no filter at every hold length and cost. |
 | v4 | Daily mark-to-market, exit rules, Sharpe | Entry checked daily: 21d ratio < 1 Sharpe 1.04 vs 0.40 no filter, max DD −2,400 vs −9,280. Holds in both halves. |
 | v5 | 96-setting sweep, train/test split | Chosen on 2006–16 (21d, enter < 0.90, exit > 1.10): **test Sharpe 1.19** vs 0.35 no filter; max DD −1,240 vs −8,299. Train/test rank correlation 0.78. |
+| Robustness | Second split + walk-forward, no re-tuning | 2013–26 test Sharpe 1.11 vs 0.43. Walk-forward: big wins in crash windows (2019–20: 1.65 vs −0.22), lags in some calm windows. |
 
 ## Limitations
 
@@ -59,5 +64,6 @@ python3 run_sweep.py
 
 ## Next
 
-- Check the P&L against a real tradable product (e.g. SVXY).
+- Run the SVXY real-price check (`run_svxy.py`) and look for real put-selling data.
+- Position sizing and max-loss rules; paper trade before any real money.
 - **Idea 1:** variance risk premium (VIX minus trailing realized vol) for position sizing.
